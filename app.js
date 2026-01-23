@@ -15,6 +15,15 @@ app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser())
 app.use(arcjetMiddleware)
 
+// Database connection middleware for Serverless/Vercel
+// This ensures that the database is connected before processing requests
+app.use(async (req, res, next) => {
+    if (process.env.NODE_ENV === 'production') {
+        await connectToDatabase();
+    }
+    next();
+});
+
 app.use('/api/v1/auth', authRouter)
 app.use('/api/v1/users', userRouter)
 app.use('/api/v1/subscriptions', subscriptionRouter)
@@ -26,8 +35,12 @@ app.get('/', (req, res) => {
 
 app.use(errorMiddleware)
 
-app.listen(PORT, async () => {
-    console.log(`Subscription Tracker API is running on http://localhost:${PORT}`)
-    await connectToDatabase()
-})
+// Only start the server if we are running locally or in a traditional server environment
+// Vercel exports the app as a module, so we don't want to call listen() there
+if (process.env.NODE_ENV !== 'production') {
+    app.listen(PORT, async () => {
+        console.log(`Subscription Tracker API is running on http://localhost:${PORT}`)
+        await connectToDatabase()
+    })
+}
 export default app
